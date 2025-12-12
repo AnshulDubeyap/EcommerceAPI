@@ -1,8 +1,8 @@
 const bcrypt = require("bcryptjs");
 const User = require("../models/userModel");
 
-// Get all users — Admin only
 module.exports.getAllUsers = async (req, res) => {
+
   try {
     const users = await User.find().select("-password");
     res.status(200).json({ users });
@@ -12,8 +12,9 @@ module.exports.getAllUsers = async (req, res) => {
   }
 };
 
-// Get single user by ID — Admin or self
+
 module.exports.getUserById = async (req, res) => {
+
   try {
     const user = await User.findById(req.params.id).select("-password");
     if (!user) return res.status(404).json({ message: "User not found" });
@@ -24,7 +25,6 @@ module.exports.getUserById = async (req, res) => {
   }
 };
 
-// Update logged-in user profile
 module.exports.updateProfile = async (req, res) => {
   try {
     const user = await User.findById(req.user.id);
@@ -32,7 +32,10 @@ module.exports.updateProfile = async (req, res) => {
 
     const { name, email } = req.body;
 
+    // Update fields if provided
+    
     if (name) user.name = name;
+
     if (email) user.email = email;
 
     await user.save();
@@ -44,9 +47,9 @@ module.exports.updateProfile = async (req, res) => {
   }
 };
 
-// Change password
 module.exports.changePassword = async (req, res) => {
   try {
+
     const { oldPassword, newPassword } = req.body;
 
     const user = await User.findById(req.user.id);
@@ -67,7 +70,6 @@ module.exports.changePassword = async (req, res) => {
   }
 };
 
-// Admin: Update user role
 module.exports.updateUserRole = async (req, res) => {
   try {
     const { role } = req.body;
@@ -79,14 +81,20 @@ module.exports.updateUserRole = async (req, res) => {
     await user.save();
 
     res.status(200).json({ message: "User role updated", user });
+
   } catch (error) {
     console.error(error);
     res.status(500).json({ message: "Something went wrong" });
   }
 };
 
-// Admin: Delete user
 module.exports.deleteUser = async (req, res) => {
+
+  // Check if current user is not admin
+  if (req.user.role !== "Admin") {
+    return res.status(403).json({ message: "Access denied : Only Admin can delete user" });
+  }
+
   try {
     const user = await User.findByIdAndDelete(req.params.id);
     if (!user) return res.status(404).json({ message: "User not found" });
