@@ -1,9 +1,39 @@
 const Product = require("../models/productModel");
+const uploadToCloudinary = require("../utils/cloudnaryHelper");
+
 
 // Admin - Seller creates a new product
 module.exports.createProductBySeller = async(req, res) => {
     try {
-        const { name, description, price, category, brand, tags, isFeatured, stock, image } = req.body;
+        let { name, description, price, category, brand, tags, isFeatured, stock} = req.body;
+
+        price = Number(price);
+        stock = Number(stock);
+
+        if (isNaN(price) || isNaN(stock)) {
+            return res.status(400).json({
+                message: "Price and stock must be numbers",
+            });
+        }
+
+        if (!req.files || req.files.length < 1) {
+            return res.status(400).json({
+                message: "At least one product image is required",
+            });
+        }
+
+        if(req.files.length > 5) {
+            return res.status(400).json({
+                message: "You can upload a maximum of 5 images",
+            });
+        }
+
+        const imageUrls = [];
+
+        for(const file of req.files) {
+            const url = await uploadToCloudinary(file);
+            imageUrls.push(url);
+        }
 
         const product = await Product.create({
             name,
@@ -14,9 +44,11 @@ module.exports.createProductBySeller = async(req, res) => {
             tags,
             isFeatured,
             stock,
-            image,
+            image: imageUrls,
             sellerId: req.user.id,
         });
+
+
 
         res.status(201).json({ message: "Product created", product });
         
@@ -33,7 +65,28 @@ module.exports.updateProductBySeller = async(req, res) => {
 
         if (!product) return res.status(404).json({ message: "Product not found" });
 
+        if (req.body.price) {
+            product.price = Number(req.body.price);
+        }
+
+        if (req.body.stock) {
+            product.stock = Number(req.body.stock);
+        }
+
+        delete req.body.image; // Prevent direct image updates
+
         Object.assign(product, req.body);
+
+        if (req.files && req.files.length > 0) {
+            const imageUrls = [];
+
+            for (const file of req.files) {
+                const url = await uploadToCloudinary(file);
+                imageUrls.push(url);
+            }
+
+            product.image = imageUrls;
+        }
 
         await product.save();
 
@@ -108,6 +161,8 @@ module.exports.getAllProducts = async (req, res) => {
         if (sort === 'priceLow') sortOption = { price: 1 };       // price ascending
         if (sort === 'priceHigh') sortOption = { price: -1 };     // price descending
 
+        console.log(query);
+        
         const products = await Product.find(query)
             .sort(sortOption)
             .skip((page - 1) * limit)
